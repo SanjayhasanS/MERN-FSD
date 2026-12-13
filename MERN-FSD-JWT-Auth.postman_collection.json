@@ -1,0 +1,1681 @@
+{
+  "info": {
+    "name": "MERN-FSD JWT Auth",
+    "description": "Exercise 02 test cases. Run with the Collection Runner, in order, with the server running. T16 (expired token) and T41 (run createAdmin twice) are manual. Create the admin with node scripts/createAdmin.js before folder C.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "A. Auth basics (T01-T16)",
+      "item": [
+        {
+          "name": "T01 Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const stamp = Date.now();",
+                  "pm.collectionVariables.set(\"userEmail\", \"arun\" + stamp + \"@example.com\");",
+                  "pm.collectionVariables.set(\"otherEmail\", \"other\" + stamp + \"@example.com\");",
+                  "pm.collectionVariables.set(\"victimEmail\", \"victim\" + stamp + \"@example.com\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Status text from PDF\", () => { const b = pm.response.json(); pm.expect(b.status).to.eql(\"OK\"); pm.expect(b.message).to.eql(\"Server is running\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T02 Register valid user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Arun Kumar\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"Secure@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Message: User registered successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User registered successfully\"));",
+                  "pm.test(\"Role is USER\", () => pm.expect(pm.response.json().data.role).to.eql(\"USER\"));",
+                  "pm.test(\"No password in response\", () => pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"password\"));",
+                  "pm.test(\"No Set-Cookie header\", () => pm.expect(pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").length).to.eql(0));",
+                  "pm.collectionVariables.set(\"userId\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T03 Register with role ADMIN in body (ignored)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Other User\",\n  \"email\": \"{{otherEmail}}\",\n  \"password\": \"Secure@123\",\n  \"age\": 24,\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Message: User registered successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User registered successfully\"));",
+                  "pm.test(\"Role is still USER\", () => pm.expect(pm.response.json().data.role).to.eql(\"USER\"));",
+                  "pm.collectionVariables.set(\"otherId\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T04 Register invalid email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"not-an-email\",\n  \"password\": \"Secure@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T05a Weak password: too short",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"w1@example.com\",\n  \"password\": \"Ab@1\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T05b Weak password: no uppercase",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"w2@example.com\",\n  \"password\": \"secure@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T05c Weak password: no lowercase",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"w3@example.com\",\n  \"password\": \"SECURE@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T05d Weak password: no special character",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"w4@example.com\",\n  \"password\": \"Secure1234\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T06 Register age 17",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"young@example.com\",\n  \"password\": \"Secure@123\",\n  \"age\": 17\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T07 Register duplicate email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"Secure@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message: Email already exists\", () => pm.expect(pm.response.json().message).to.eql(\"Email already exists\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T08 Login without password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Email and password are required\", () => pm.expect(pm.response.json().message).to.eql(\"Email and password are required\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T09 Login unknown email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody@example.com\",\n  \"password\": \"Secure@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Message: User not found with this email\", () => pm.expect(pm.response.json().message).to.eql(\"User not found with this email\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T10 Login wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"Wrong@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message: Incorrect password\", () => pm.expect(pm.response.json().message).to.eql(\"Incorrect password\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T11-T12 Login valid USER (cookie set, no token or password in body)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"Secure@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "pm.test(\"token cookie is HttpOnly and SameSite=Strict\", () => {",
+                  "  const c = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value).find(v => v.startsWith(\"token=\"));",
+                  "  pm.expect(c).to.be.a(\"string\");",
+                  "  pm.expect(c).to.include(\"HttpOnly\");",
+                  "  pm.expect(c).to.include(\"SameSite=Strict\");",
+                  "});",
+                  "pm.test(\"No token in body\", () => pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"token\"));",
+                  "pm.test(\"No password in response\", () => pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"password\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"userToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T13 Get current user with cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Returns the logged-in user\", () => pm.expect(pm.response.json().data.email).to.eql(pm.collectionVariables.get(\"userEmail\")));",
+                  "pm.test(\"No password in response\", () => pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"password\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T14 Get current user, no cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jar = pm.cookies.jar();",
+                  "jar.clear(pm.variables.replaceIn(\"{{baseUrl}}\"), (err) => { if (err) console.error(err); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message: Not authorized, please login\", () => pm.expect(pm.response.json().message).to.eql(\"Not authorized, please login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T15 Tampered token (one character changed)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jar = pm.cookies.jar();",
+                  "const url = pm.variables.replaceIn(\"{{baseUrl}}\");",
+                  "let token = pm.collectionVariables.get(\"userToken\");",
+                  "const parts = token.split(\".\");",
+                  "parts[2] = (parts[2][0] === \"A\" ? \"B\" : \"A\") + parts[2].slice(1);",
+                  "token = parts.join(\".\");",
+                  "jar.clear(url, () => {",
+                  "  jar.set(url, \"token\", token, (err) => { if (err) console.error(err); });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message: Invalid token\", () => pm.expect(pm.response.json().message).to.eql(\"Invalid token\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T16 (MANUAL) Expired token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "MANUAL. Set JWT_EXPIRES_IN=10s in .env, restart the server, log in, wait 15 seconds, then send this request. Expect 401 'Token expired, please login again'. Set it back to 1d afterwards."
+          }
+        },
+        {
+          "name": "Helper: log in as USER again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"Secure@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"userToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "B. USER role tests (T17-T23)",
+      "item": [
+        {
+          "name": "T17 USER gets all users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: Access denied: ADMIN role required\", () => pm.expect(pm.response.json().message).to.eql(\"Access denied: ADMIN role required\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T18 USER gets own profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User fetched successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User fetched successfully\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T19 USER gets another user's profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{otherId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: Access denied: you can only access your own profile\", () => pm.expect(pm.response.json().message).to.eql(\"Access denied: you can only access your own profile\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T20 USER updates own age",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"age\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User updated successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User updated successfully\"));",
+                  "pm.test(\"Age is 25\", () => pm.expect(pm.response.json().data.age).to.eql(25));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T21 USER sends role in PATCH",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: Only ADMIN can change a role\", () => pm.expect(pm.response.json().message).to.eql(\"Only ADMIN can change a role\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T22 USER updates another user",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"age\": 26\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: Access denied: you can only access your own profile\", () => pm.expect(pm.response.json().message).to.eql(\"Access denied: you can only access your own profile\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T23 USER deletes own account",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message: Access denied: ADMIN role required\", () => pm.expect(pm.response.json().message).to.eql(\"Access denied: ADMIN role required\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "C. ADMIN tests (T24-T36)",
+      "item": [
+        {
+          "name": "T24 Login as ADMIN (run scripts/createAdmin.js first)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "pm.test(\"Role is ADMIN\", () => pm.expect(pm.response.json().data.role).to.eql(\"ADMIN\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"adminToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T25 ADMIN gets all users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Users fetched successfully\", () => pm.expect(pm.response.json().message).to.eql(\"Users fetched successfully\"));",
+                  "pm.test(\"Array with no passwords\", () => { const b = pm.response.json(); pm.expect(b.data).to.be.an(\"array\"); pm.expect(b.count).to.eql(b.data.length); pm.expect(JSON.stringify(b)).to.not.include(\"password\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T26 ADMIN gets any user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User fetched successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User fetched successfully\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T27 ADMIN changes another user's role to ADMIN",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User updated successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User updated successfully\"));",
+                  "pm.test(\"Role is ADMIN\", () => pm.expect(pm.response.json().data.role).to.eql(\"ADMIN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T27b Change that role back to USER",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User updated successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User updated successfully\"));",
+                  "pm.test(\"Role is USER\", () => pm.expect(pm.response.json().data.role).to.eql(\"USER\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T28 ADMIN updates age to 15",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"age\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T29 ADMIN updates email to an existing one",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message: Email already exists\", () => pm.expect(pm.response.json().message).to.eql(\"Email already exists\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T30 ADMIN sends empty body",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: No fields provided to update\", () => pm.expect(pm.response.json().message).to.eql(\"No fields provided to update\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T31 ADMIN updates password with a weak value",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"weak\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Validation failed\", () => pm.expect(pm.response.json().message).to.eql(\"Validation failed\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T32 ADMIN updates password with a valid value",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{otherId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"NewPass@456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User updated successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User updated successfully\"));",
+                  "pm.test(\"No password in response\", () => pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"password\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T32b Login as that user with the new password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{otherEmail}}\",\n  \"password\": \"NewPass@456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Helper: log in as ADMIN again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "pm.test(\"Role is ADMIN\", () => pm.expect(pm.response.json().data.role).to.eql(\"ADMIN\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"adminToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T33 Malformed id (123)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/123"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message: Invalid user id\", () => pm.expect(pm.response.json().message).to.eql(\"Invalid user id\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T34 Valid id not in DB",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Message: User not found\", () => pm.expect(pm.response.json().message).to.eql(\"User not found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T35-prep Register a user to delete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Victim User\",\n  \"email\": \"{{victimEmail}}\",\n  \"password\": \"Victim@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Message: User registered successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User registered successfully\"));",
+                  "pm.collectionVariables.set(\"victimId\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T35-prep Login as that user (saves its token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{victimEmail}}\",\n  \"password\": \"Victim@123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"victimToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T35-prep Login as ADMIN again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "pm.test(\"Role is ADMIN\", () => pm.expect(pm.response.json().data.role).to.eql(\"ADMIN\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"adminToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T35 ADMIN deletes a USER",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{victimId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: User deleted successfully\", () => pm.expect(pm.response.json().message).to.eql(\"User deleted successfully\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T36 Deleted user's old cookie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jar = pm.cookies.jar();",
+                  "const url = pm.variables.replaceIn(\"{{baseUrl}}\");",
+                  "let token = pm.collectionVariables.get(\"victimToken\");",
+                  "jar.clear(url, () => {",
+                  "  jar.set(url, \"token\", token, (err) => { if (err) console.error(err); });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message: User no longer exists\", () => pm.expect(pm.response.json().message).to.eql(\"User no longer exists\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "D. Logout and unknown routes (T37-T40)",
+      "item": [
+        {
+          "name": "Helper: log in as ADMIN (saves token before logout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Login successful\", () => pm.expect(pm.response.json().message).to.eql(\"Login successful\"));",
+                  "pm.test(\"Role is ADMIN\", () => pm.expect(pm.response.json().data.role).to.eql(\"ADMIN\"));",
+                  "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value);",
+                  "const tokenCookie = setCookies.find(v => v.startsWith(\"token=\"));",
+                  "if (tokenCookie) pm.collectionVariables.set(\"adminToken\", tokenCookie.split(\";\")[0].substring(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T37a Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message: Logged out successfully\", () => pm.expect(pm.response.json().message).to.eql(\"Logged out successfully\"));",
+                  "pm.test(\"Cookie cleared\", () => { const c = pm.response.headers.filter(h => h.key.toLowerCase() === \"set-cookie\").map(h => h.value).find(v => v.startsWith(\"token=\")); pm.expect(c).to.be.a(\"string\"); pm.expect(c.split(\";\")[0]).to.eql(\"token=\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T37b Protected route after logout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message: Not authorized, please login\", () => pm.expect(pm.response.json().message).to.eql(\"Not authorized, please login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T38 Old token sent manually after logout (observation)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "Observation test from Section 2.5: the token copied before logout is still accepted."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jar = pm.cookies.jar();",
+                  "const url = pm.variables.replaceIn(\"{{baseUrl}}\");",
+                  "let token = pm.collectionVariables.get(\"adminToken\");",
+                  "jar.clear(url, () => {",
+                  "  jar.set(url, \"token\", token, (err) => { if (err) console.error(err); });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"OBSERVATION: JWT is stateless, so a copied token still works until it expires\", () => pm.expect(pm.response.json().success).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T39 Logout without logging in",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const jar = pm.cookies.jar();",
+                  "jar.clear(pm.variables.replaceIn(\"{{baseUrl}}\"), (err) => { if (err) console.error(err); });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message: Not authorized, please login\", () => pm.expect(pm.response.json().message).to.eql(\"Not authorized, please login\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T40a POST /api/users (no such route)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"x@example.com\",\n  \"password\": \"Secure@123\",\n  \"age\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Message: Route not found\", () => pm.expect(pm.response.json().message).to.eql(\"Route not found\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "T40b Unknown route",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/abc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Message: Route not found\", () => pm.expect(pm.response.json().message).to.eql(\"Route not found\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin@12345"
+    },
+    {
+      "key": "userEmail",
+      "value": ""
+    },
+    {
+      "key": "otherEmail",
+      "value": ""
+    },
+    {
+      "key": "victimEmail",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "otherId",
+      "value": ""
+    },
+    {
+      "key": "victimId",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "victimToken",
+      "value": ""
+    }
+  ]
+}
