@@ -20,18 +20,27 @@ exports.getUser = async (req, res, next) => {
     next(error);
   }
 };
-exports.updateUser = async (req, res, next) => {
+exports.getUserRequests = async (req, res, next) => {
   try {
-    const user = await userService.updateUser(req.params.id, req.body, req.user);
-    res.status(200).json({ success: true, message: "User updated successfully", data: user });
+    const requests = await userService.getRequestsOfUser(req.params.id);
+    res.status(200).json({
+      success: true,
+      message: "Requests fetched successfully",
+      count: requests.length,
+      data: requests,
+    });
   } catch (error) {
     next(error);
   }
 };
 exports.deleteUser = async (req, res, next) => {
   try {
-    await userService.deleteUser(req.params.id);
-    res.status(200).json({ success: true, message: "User deleted successfully" });
+    const { deletedRequests } = await userService.deleteUser(req.params.id);
+    res.status(200).json({
+      success: true,
+      message: "User and their requests deleted successfully",
+      deletedRequests,
+    });
   } catch (error) {
     next(error);
   }

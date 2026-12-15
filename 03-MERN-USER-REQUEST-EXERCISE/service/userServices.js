@@ -1,13 +1,13 @@
 const mongoose = require("mongoose");
 const User = require("../model/userSchema");
+const Request = require("../model/requestSchema");
 const createError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
 };
-const ALLOWED_FIELDS = ["name", "email", "password", "age", "role"];
 const checkId = (id) => {
-  if (!mongoose.isValidObjectId(id)) throw createError(400, "Invalid user id");
+  if (!mongoose.isObjectIdOrHexString(id)) throw createError(400, "Invalid user id");
 };
 const getAllUsers = async () => {
   return await User.find();
@@ -18,28 +18,18 @@ const getUserById = async (id) => {
   if (!user) throw createError(404, "User not found");
   return user;
 };
-const updateUser = async (id, body, requester) => {
-  const data = body || {};
-  if (Object.prototype.hasOwnProperty.call(data, "role") && requester.role !== "ADMIN") {
-    throw createError(403, "Only ADMIN can change a role");
-  }
-  checkId(id);
-  const updates = {};
-  ALLOWED_FIELDS.forEach((field) => {
-    if (data[field] !== undefined) updates[field] = data[field];
-  });
-  if (Object.keys(updates).length === 0) {
-    throw createError(400, "No fields provided to update");
-  }
-  const user = await User.findById(id);
-  if (!user) throw createError(404, "User not found");
-  Object.assign(user, updates);
-  return await user.save();
+const getRequestsOfUser = async (id) => {
+  const user = await getUserById(id); // 400 or 404 first
+  return await Request.find({ user: user._id }).sort({ createdAt: -1 });
 };
 const deleteUser = async (id) => {
-  checkId(id);
-  const user = await User.findByIdAndDelete(id);
-  if (!user) throw createError(404, "User not found");
-  return user;
+  const user = await getUserById(id);
+  if (user.role === "ADMIN") {
+    throw createError(403, "ADMIN account cannot be deleted");
+  }
+  const result = await Request.deleteMany({ user: user._id });
+  await User.findByIdAndDelete(user._id);
+
+  return { deletedRequests: result.deletedCount };
 };
-module.exports = { getAllUsers, getUserById, updateUser, deleteUser };
+module.exports = { getAllUsers, getUserById, getRequestsOfUser, deleteUser };
