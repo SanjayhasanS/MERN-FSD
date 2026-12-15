@@ -4,6 +4,7 @@ const cookieParser = require("cookie-parser");
 const connectDB = require("./config/db");
 const authRoute = require("./routes/authRoute");
 const userRoute = require("./routes/userRoute");
+const requestRoute = require("./routes/requestRoute"); 
 const { notFound, errorHandler } = require("./middleware/errorMiddleware");
 if (!process.env.JWT_SECRET) {
   console.error("JWT_SECRET is missing in .env");
@@ -12,6 +13,7 @@ if (!process.env.JWT_SECRET) {
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+app.use("/api/requests", requestRoute);
 app.get("/health", (req, res) => {
   res.status(200).json({ status: "OK", message: "Server is running" });
 });
