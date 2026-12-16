@@ -1,8 +1,14 @@
+
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { registerUser } from '../api/authApi'
 import { getApiError } from '../api/axiosClient'
-import { validateAge, validateEmail, validateName, validatePassword } from '../utils/validators'
+import {
+  validateAge,
+  validateEmail,
+  validateName,
+  validatePassword,
+} from '../utils/validators'
 
 const FIELDS = [
   { name: 'name', label: 'Name', type: 'text' },
@@ -12,14 +18,24 @@ const FIELDS = [
 ]
 
 function RegisterPage() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', age: '' })
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    age: '',
+  })
+
   const [fieldErrors, setFieldErrors] = useState({})
   const [apiError, setApiError] = useState(null)
   const [busy, setBusy] = useState(false)
+
   const navigate = useNavigate()
 
   const handleChange = (event) => {
-    setForm({ ...form, [event.target.name]: event.target.value })
+    setForm({
+      ...form,
+      [event.target.name]: event.target.value,
+    })
   }
 
   const handleSubmit = async (event) => {
@@ -32,15 +48,27 @@ function RegisterPage() {
       password: validatePassword(form.password),
       age: validateAge(form.age),
     }
+
     setFieldErrors(errors)
+
     if (Object.values(errors).some(Boolean)) return
 
     setBusy(true)
+
     try {
-      await registerUser({ ...form, age: Number(form.age) })
-      navigate('/login', { state: { message: 'Registration successful. Please log in.' } })
+      await registerUser({
+        ...form,
+        age: Number(form.age),
+      })
+
+      navigate('/login', {
+        state: {
+          message: 'Registration successful. Please log in.',
+        },
+      })
     } catch (error) {
       setApiError(getApiError(error))
+    } finally {
       setBusy(false)
     }
   }
@@ -48,9 +76,11 @@ function RegisterPage() {
   return (
     <main>
       <h1>Register</h1>
+
       {apiError && (
         <div role="alert">
           <p>{apiError.message}</p>
+
           <ul>
             {apiError.errors.map((item) => (
               <li key={item}>{item}</li>
@@ -58,12 +88,14 @@ function RegisterPage() {
           </ul>
         </div>
       )}
+
       <form onSubmit={handleSubmit} noValidate>
         {FIELDS.map((field) => (
           <p key={field.name}>
             <label>
               {field.label}
               <br />
+
               <input
                 type={field.type}
                 name={field.name}
@@ -71,13 +103,20 @@ function RegisterPage() {
                 onChange={handleChange}
               />
             </label>
-            {fieldErrors[field.name] && <span role="alert"> {fieldErrors[field.name]}</span>}
+
+            {fieldErrors[field.name] && (
+              <span role="alert">
+                {' '}{fieldErrors[field.name]}
+              </span>
+            )}
           </p>
         ))}
+
         <button type="submit" disabled={busy}>
           {busy ? 'Please wait...' : 'Register'}
         </button>
       </form>
+
       <p>
         <Link to="/login">Log in</Link>
       </p>
