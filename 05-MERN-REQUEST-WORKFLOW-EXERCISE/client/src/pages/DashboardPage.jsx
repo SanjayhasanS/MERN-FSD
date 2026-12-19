@@ -1,5 +1,5 @@
-
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { getApiError } from '../api/axiosClient'
 import { useAuth } from '../context/useAuth'
 
@@ -38,6 +38,12 @@ function DashboardPage() {
       <p>Email: {user.email}</p>
       <p>Age: {user.age}</p>
       <p>Role: {user.role}</p>
+
+      <p>
+        <Link to="/requests">
+          {user.role === 'ADMIN' ? 'Review loan requests' : 'My loan requests'}
+        </Link>
+      </p>
 
       <button type="button" onClick={handleReload} disabled={busy}>
         Reload profile
