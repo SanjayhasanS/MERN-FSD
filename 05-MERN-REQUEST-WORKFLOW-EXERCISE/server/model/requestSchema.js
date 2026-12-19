@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
+
 const LOAN_TYPES = ["HOME", "PERSONAL", "EDUCATION", "VEHICLE"];
-const STATUSES = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"];
+const STATUSES = ["DRAFT", "PENDING", "APPROVED", "REJECTED", "CANCELLED"];
+
 const requestSchema = new mongoose.Schema(
   {
     user: {
@@ -43,9 +45,13 @@ const requestSchema = new mongoose.Schema(
       type: String,
       enum: {
         values: STATUSES,
-        message: "Status must be PENDING, APPROVED, REJECTED or CANCELLED",
+        message: "Status must be DRAFT, PENDING, APPROVED, REJECTED or CANCELLED",
       },
-      default: "PENDING",
+      default: "DRAFT",
+    },
+    isDeleted: {
+      type: Boolean,
+      default: false,
     },
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -62,4 +68,5 @@ const requestSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
 module.exports = mongoose.model("Request", requestSchema);
