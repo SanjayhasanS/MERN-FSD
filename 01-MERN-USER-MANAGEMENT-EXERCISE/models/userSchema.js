@@ -29,12 +29,12 @@ const userSchema = new mongoose.Schema(
     age: {
       type: Number,
       required: [true, "Age is required"],
-      min: [1, "Age must be greater than 0"],
+      min: [18, "Age must be 18 or above"],
     },
     role: {
       type: String,
-      enum: ["user", "admin"],
-      default: "user",
+      enum: ["USER", "ADMIN"],
+      default: "USER",
     },
   },
   { timestamps: true }
