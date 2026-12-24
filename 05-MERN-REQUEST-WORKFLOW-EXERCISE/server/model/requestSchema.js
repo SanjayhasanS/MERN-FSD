@@ -1,8 +1,6 @@
 const mongoose = require("mongoose");
-
 const LOAN_TYPES = ["HOME", "PERSONAL", "EDUCATION", "VEHICLE"];
 const STATUSES = ["DRAFT", "PENDING", "APPROVED", "REJECTED", "CANCELLED"];
-
 const requestSchema = new mongoose.Schema(
   {
     user: {
@@ -53,6 +51,9 @@ const requestSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    submittedAt: {
+      type: Date,
+    },
     reviewedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -68,5 +69,9 @@ const requestSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
-
+requestSchema.pre("save", function () {
+  if (this.isModified("status") && this.status === "PENDING") {
+    this.submittedAt = new Date();
+  }
+});
 module.exports = mongoose.model("Request", requestSchema);

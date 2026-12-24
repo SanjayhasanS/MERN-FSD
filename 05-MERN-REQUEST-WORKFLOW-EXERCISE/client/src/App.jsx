@@ -5,8 +5,9 @@ import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RegisterPage from './pages/RegisterPage'
+import RequestDetailPage from './pages/RequestDetailPage'
+import RequestFormPage from './pages/RequestFormPage'
 import RequestsPage from './pages/RequestsPage'
-
 function App() {
   return (
     <Routes>
@@ -18,10 +19,12 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/requests" element={<RequestsPage />} />
+        <Route path="/requests/new" element={<RequestFormPage />} />
+        <Route path="/requests/:id" element={<RequestDetailPage />} />
+        <Route path="/requests/:id/edit" element={<RequestFormPage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }
-
 export default App
